@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Rush</title>
+<meta name="claude:search" content="Orbit Rush is a one-touch arcade game. Tap to slingshot your ship from planet to planet, grab stars, dodge spiked mines and outrun the rising void. Neon space look, works on phones, tablets and desktop with a fullscreen button. Similar to orbit-hopping and endless climber games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#070a1a;--fg:#eef1ff;--dim:#9aa3d4;--acc:#5cf2d6;--hot:#ff5c8a;--gold:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 14px) 0 calc(env(safe-area-inset-left,0px) + 14px)}
+#sc{font-size:clamp(40px,8vmin,72px);font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 0 18px rgba(92,242,214,.45)}
+#bs{margin-top:4px;color:var(--dim);font-size:14px;font-weight:600}
+#bt{display:flex;gap:10px;pointer-events:auto}
+button{width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:var(--fg);font-size:20px;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{background:rgba(255,255,255,.16)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none;transition:opacity .25s}
+#ov.off{opacity:0}
+#ov h1{margin:0;font-size:clamp(44px,12vmin,96px);font-weight:900;letter-spacing:-.03em;line-height:.95;background:linear-gradient(90deg,var(--acc),#8fa7ff 55%,var(--hot));-webkit-background-clip:text;background-clip:text;color:transparent}
+#ov p{margin:14px 0 0;max-width:30ch;color:var(--dim);font-size:clamp(15px,2.6vmin,20px);line-height:1.45}
+#ov .go{margin-top:26px;padding:13px 26px;border-radius:999px;background:var(--acc);color:#04201b;font-weight:800;font-size:clamp(16px,2.8vmin,20px);animation:pl 1.2s ease-in-out infinite}
+#ov .big{font-size:clamp(56px,16vmin,120px);font-weight:900;line-height:1}
+@keyframes pl{50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#ov .go{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div><div id="sc">0</div><div id="bs">Best 0</div></div>
+<div id="bt"><button id="mu" aria-label="Toggle sound">♪</button><button id="fs" aria-label="Toggle fullscreen">⛶</button></div></div>
+<div id="ov"></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),ctx=cv.getContext('2d'),ov=$('ov');
+let W,H,S,ox,PW,dpr,st='menu',P,planets,items,haz,parts,voidY,camY,score=0,combo=0,t=0,shake=0,best=0,pid=0,overAt=0,muted=false,AC,lastSc=-1;
+try{best=+localStorage.getItem('orbitrush-best')||0}catch(e){}
+const bgs=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),z:Math.random()*.8+.2}));
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;S=Math.min(H/150,W/72);PW=Math.min(W/S,110);ox=(W-PW*S)/2;if(st==='menu')reset()}
+function mk(x,y,r){const p={id:pid++,x,y,bx:x,r,R:r+8,amp:0,sp:1,ph:Math.random()*6.28};p.hue=(150+p.id*53)%360;return p}
+function gen(){
+ const l=planets[planets.length-1],lv=Math.min(score/70,1),m=16;
+ const y=l.y-(27+Math.random()*(11+lv*5));
+ const amp=score>=10&&Math.random()<.25+lv*.3?5+lv*8:0;
+ const x=Math.max(m+amp,Math.min(PW-m-amp,l.bx+(Math.random()*2-1)*44));
+ const p=mk(x,y,5+Math.random()*4);p.amp=amp;p.sp=1+Math.random()*1.2;planets.push(p);
+ if(Math.random()<.75){const f=.4+Math.random()*.2;items.push({x:l.bx+(x-l.bx)*f,y:l.y+(y-l.y)*f})}
+ if(score>=5&&Math.random()<.3+lv*.25)haz.push({x:Math.random()*PW,y:y+(l.y-y)*(.3+Math.random()*.4),vx:(Math.random()<.5?-1:1)*(7+lv*12)});
+}
+function reset(){
+ pid=0;score=0;combo=0;planets=[];items=[];haz=[];parts=[];
+ const s=mk(PW/2,0,7);planets.push(s);while(planets.length<9)gen();
+ P={x:s.x,y:s.y-s.R,vx:0,vy:0,pl:s,a:-Math.PI/2,dir:1,rad:s.R,orb:true,cool:null,maxId:0,tf:0};
+ camY=P.y-.6*H/S;voidY=camY+H/S+22;
+}
+function show(){
+ ov.className='';
+ if(st==='menu')ov.innerHTML='<h1>Orbit<br>Rush</h1><p>Tap to slingshot from planet to planet. Grab stars, dodge mines, outrun the void.</p><div class="go">Tap to launch</div>';
+ else ov.innerHTML='<div class="big">'+score+'</div><p>'+(score>=best&&score>0?'New best!':'Best '+best)+'</p><div class="go">Tap to retry</div>';
+}
+function start(){reset();st='play';ov.className='off'}
+function press(){
+ if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(AC&&AC.state==='suspended')AC.resume();
+ if(st==='menu')start();
+ else if(st==='over'){if(performance.now()>overAt)start()}
+ else if(P.orb){P.orb=false;P.cool=P.pl;P.tf=t;sfx(300,.15,'triangle',.07,700)}
+}
+function sfx(f,d=.12,ty='sine',v=.08,f2){
+ if(muted||!AC)return;const n=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+ o.type=ty;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);
+ g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(n+d);
+}
+function burst(x,y,c,n,sp){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=Math.random()*sp;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.6,m:.6,c,s:1+Math.random()*1.3})}}
+function pop(tx,x,y,c){parts.push({x,y,vx:0,vy:-14,l:.9,m:.9,c,tx})}
+function die(){
+ st='over';shake=.5;burst(P.x,P.y,'#fff',36,50);burst(P.x,P.y,'#ff5c8a',24,40);sfx(180,.5,'sawtooth',.1,40);
+ if(score>best){best=score;try{localStorage.setItem('orbitrush-best',best)}catch(e){}}
+ overAt=performance.now()+600;setTimeout(show,450);
+}
+function update(dt){
+ t+=dt;const play=st==='play',lv=Math.min(score,80),fsp=58+lv*.2,osp=34+lv*.25;
+ planets.forEach(p=>{if(p.amp)p.x=p.bx+Math.sin(t*p.sp+p.ph)*p.amp});
+ haz.forEach(h=>{h.x+=h.vx*dt;if(h.x<0||h.x>PW)h.vx*=-1});
+ if(P&&st!=='over'){
+ if(P.orb){
+  P.a+=P.dir*osp/P.pl.R*dt;P.rad+=(P.pl.R-P.rad)*Math.min(1,dt*9);
+  P.x=P.pl.x+Math.cos(P.a)*P.rad;P.y=P.pl.y+Math.sin(P.a)*P.rad;
+  P.vx=-Math.sin(P.a)*P.dir*fsp;P.vy=Math.cos(P.a)*P.dir*fsp;
+ }else if(play){
+  P.x+=P.vx*dt;P.y+=P.vy*dt;
+  if(P.x<3){P.x=3;P.vx=Math.abs(P.vx)}else if(P.x>PW-3){P.x=PW-3;P.vx=-Math.abs(P.vx)}
+  parts.push({x:P.x,y:P.y,vx:0,vy:0,l:.35,m:.35,c:'#5cf2d6',s:1.6});
+  for(const p of planets){
+   const dx=P.x-p.x,dy=P.y-p.y,d=Math.hypot(dx,dy);
+   if(p===P.cool){if(d>p.R+8)P.cool=null;continue}
+   if(d<p.R+6){
+    P.orb=true;P.pl=p;P.a=Math.atan2(dy,dx);P.rad=d;P.dir=(-dy*P.vx+dx*P.vy)>=0?1:-1;
+    if(p.id>P.maxId){P.maxId=p.id;combo=t-P.tf<1.7?combo+1:0;const pts=1+Math.min(combo,5);score+=pts;
+     pop('+'+pts,p.x,p.y-p.R-4,'#fff');burst(p.x,p.y,'hsl('+p.hue+',90%,65%)',16,30);sfx(440+combo*70,.18,'sine',.09,880+combo*90)}
+    else sfx(330,.1,'sine',.05);
+    break;
+   }
+  }
+  for(const i of items)if(!i.got&&Math.hypot(P.x-i.x,P.y-i.y)<5){i.got=true;score+=2;pop('+2',i.x,i.y,'#ffd166');burst(i.x,i.y,'#ffd166',12,28);sfx(880,.14,'square',.05,1320)}
+  for(const h of haz)if(Math.hypot(P.x-h.x,P.y-h.y)<4.2){die();break}
+  if(st==='play'&&P.y>camY+H/S+4)die();
+ }
+ if(play&&st==='play'){
+  voidY=Math.min(voidY-(4.5+Math.min(score,100)*.1)*dt,camY+H/S+22);
+  if(P.y>voidY-1)die();
+ }
+ const tg=P.y-.6*H/S;if(tg<camY)camY+=(tg-camY)*Math.min(1,dt*4);
+ }
+ while(planets[planets.length-1].y>camY-70)gen();
+ planets=planets.filter(p=>p.y<camY+H/S+50||p===P.pl);items=items.filter(i=>!i.got&&i.y<camY+H/S+20);haz=haz.filter(h=>h.y<camY+H/S+20);
+ for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt}
+ parts=parts.filter(q=>q.l>0);shake=Math.max(0,shake-dt);
+ if(score!==lastSc){lastSc=score;$('sc').textContent=score;$('bs').textContent='Best '+Math.max(best,score)}
+}
+const sx=x=>ox+x*S,sy=y=>(y-camY)*S;
+function spiky(x,y,n,a,b,rot){ctx.beginPath();for(let i=0;i<n*2;i++){const r=(i%2?a:b)*S,an=rot+i*Math.PI/n;ctx.lineTo(x+Math.cos(an)*r,y+Math.sin(an)*r)}ctx.closePath()}
+function draw(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.fillStyle='hsl('+((235+score*1.5)%360)+',55%,6%)';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#fff';
+ for(const s of bgs){ctx.globalAlpha=.2+s.z*.5;ctx.fillRect(s.x*W,(((s.y*H-camY*S*s.z*.25)%H)+H)%H,s.z*2.2,s.z*2.2)}
+ ctx.globalAlpha=1;
+ if(shake>0)ctx.translate((Math.random()-.5)*shake*28,(Math.random()-.5)*shake*28);
+ if(ox>4){ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ox,0);ctx.lineTo(ox,H);ctx.moveTo(ox+PW*S,0);ctx.lineTo(ox+PW*S,H);ctx.stroke()}
+ for(const p of planets){
+  const x=sx(p.x),y=sy(p.y);if(y<-150||y>H+150)continue;
+  const c='hsl('+p.hue+',85%,62%)',cur=P&&p===P.pl&&P.orb;
+  ctx.globalAlpha=.12;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,(p.R+7)*S,0,7);ctx.fill();
+  ctx.globalAlpha=cur?.85:.35;ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.2,.5*S);ctx.setLineDash([S*1.5,S*1.5]);ctx.beginPath();ctx.arc(x,y,p.R*S,0,7);ctx.stroke();ctx.setLineDash([]);
+  const rr=p.r*S,g=ctx.createRadialGradient(x-rr*.35,y-rr*.35,rr*.1,x,y,rr);g.addColorStop(0,'#fff');g.addColorStop(.3,c);g.addColorStop(1,'hsl('+p.hue+',70%,24%)');
+  ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fill();
+ }
+ for(const i of items){const x=sx(i.x),y=sy(i.y);ctx.fillStyle='rgba(255,209,102,.2)';ctx.beginPath();ctx.arc(x,y,4.5*S,0,7);ctx.fill();ctx.fillStyle='#ffd166';spiky(x,y,4,1.1,3,t*2);ctx.fill()}
+ for(const h of haz){const x=sx(h.x),y=sy(h.y);ctx.fillStyle='rgba(255,92,138,.2)';ctx.beginPath();ctx.arc(x,y,5*S,0,7);ctx.fill();ctx.fillStyle='#ff5c8a';spiky(x,y,7,2,3.6,t*2.5);ctx.fill();ctx.fillStyle='#2a0a18';ctx.beginPath();ctx.arc(x,y,1.2*S,0,7);ctx.fill()}
+ if(P&&P.orb){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(1,.4*S);ctx.beginPath();ctx.moveTo(sx(P.pl.x),sy(P.pl.y));ctx.lineTo(sx(P.x),sy(P.y));ctx.stroke()}
+ for(const q of parts){
+  ctx.globalAlpha=Math.max(0,q.l/q.m);
+  if(q.tx){ctx.fillStyle=q.c;ctx.font='800 '+Math.round(4.5*S)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText(q.tx,sx(q.x),sy(q.y))}
+  else{ctx.fillStyle=q.c;ctx.beginPath();ctx.arc(sx(q.x),sy(q.y),q.s*S*.5*(q.l/q.m+.3),0,7);ctx.fill()}
+ }
+ ctx.globalAlpha=1;
+ if(P&&st!=='over'){
+  const x=sx(P.x),y=sy(P.y);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(P.vy,P.vx));
+  ctx.fillStyle='rgba(92,242,214,.28)';ctx.beginPath();ctx.arc(0,0,4*S,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(2.8*S,0);ctx.lineTo(-2*S,1.9*S);ctx.lineTo(-1*S,0);ctx.lineTo(-2*S,-1.9*S);ctx.closePath();ctx.fill();ctx.restore();
+ }
+ const vy=sy(voidY);
+ if(vy<H+60){
+  const g=ctx.createLinearGradient(0,vy-40,0,vy+90);g.addColorStop(0,'rgba(255,70,130,0)');g.addColorStop(.4,'rgba(255,70,130,.5)');g.addColorStop(1,'rgba(70,6,50,.95)');
+  ctx.fillStyle=g;ctx.fillRect(-20,vy-40,W+40,H-vy+120);
+  ctx.strokeStyle='rgba(255,140,180,.8)';ctx.lineWidth=2;ctx.beginPath();for(let x=0;x<=W;x+=16)ctx.lineTo(x,vy+Math.sin(x*.035+t*3)*5);ctx.stroke();
+ }
+}
+let last=performance.now();
+function loop(n){const dt=Math.min((n-last)/1000,1/30);last=n;update(dt);draw();requestAnimationFrame(loop)}
+
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+addEventListener('keydown',e=>{
+ if(['Space','ArrowUp','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)press()}
+ else if(e.key==='f'||e.key==='F')toggleFs();else if(e.key==='m'||e.key==='M')toggleMute();
+});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+const de=document.documentElement,rf=de.requestFullscreen||de.webkitRequestFullscreen;
+function toggleFs(){try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else if(rf)rf.call(de)}catch(e){}}
+function toggleMute(){muted=!muted;$('mu').style.opacity=muted?.4:1}
+if(!rf)$('fs').style.display='none';
+$('fs').onclick=toggleFs;$('mu').onclick=toggleMute;
+addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,150));
+resize();$('bs').textContent='Best '+best;show();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
