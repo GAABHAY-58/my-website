@@ -42,84 +42,243 @@
   gtag('js', new Date());
   gtag('config', 'G-KDXNRD4VQR');
 </script>
-    
-  <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    scroll-behavior: smooth;
+}
 
-        body {
-            background: linear-gradient(135deg, #111827, #1e3a5f);
-            color: white;
-            font-family: Cambria, Georgia, serif;
-            min-height: 100vh;
-            padding: 30px;
-        }
+html {
+    scroll-behavior: smooth;
+}
 
-        header {
-            text-align: center;
-            padding: 45px 10px;
-        }
+body {
+    background: linear-gradient(135deg, #111827, #1e3a5f);
+    color: white;
+    font-family: Cambria, Georgia, serif;
+    min-height: 100vh;
+    padding: clamp(12px, 3vw, 30px);
+    overflow-x: hidden;
+}
 
-        header h1 {
-            font-size: 45px;
-            color: #38bdf8;
-            text-shadow: 0 0 15px #0284c7;
-        }
 
-        header p {
-            color: #cbd5e1;
-            margin-top: 12px;
-            font-size: 18px;
-        }
+header {
+    text-align: center;
+    padding: clamp(30px, 6vw, 55px) 10px;
+}
 
-        .games {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 30px;
-            margin-top: 35px;
-        }
+header h1 {
+    font-size: clamp(30px, 5vw, 48px);
+    color: #38bdf8;
+    text-shadow: 0 0 15px #0284c7;
+}
 
-        .game-link {
-            text-decoration: none;
-            color: black;
-        }
+header p {
+    color: #cbd5e1;
+    margin-top: 12px;
+    font-size: clamp(15px, 2vw, 19px);
+}
 
-        .file-box {
-            background: linear-gradient(135deg, #7dd3fc, #38bdf8);
-            padding: 35px 25px;
-            width: 250px;
-            min-height: 170px;
-            border-radius: 18px;
-            text-align: center;
-            box-shadow: 0 8px 20px #0008;
-            transition: 0.3s ease;
-        }
+/* GAME SECTION */
+.games {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, 230px), 250px)
+    );
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(15px, 3vw, 30px);
+    margin-top: 35px;
+    width: 100%;
+}
 
-        .file-box:hover {
-            transform: translateY(-10px) scale(1.04);
-            box-shadow: 0 12px 30px #38bdf888;
-        }
 
-        .file-box h2 {
-            font-size: 28px;
-            margin-bottom: 15px;
-        }
+.game-link {
+    text-decoration: none;
+    color: black;
+    display: block;
+}
 
-        .file-box p {
-            font-size: 17px;
-        }
 
-        footer {
-            text-align: center;
-            margin-top: 100px;
-            color: #94a3b8;
-        }
-    </style>
+.file-box {
+    background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+    padding: 35px 25px;
+    width: 100%;
+    min-height: 170px;
+    border-radius: 18px;
+    text-align: center;
+    box-shadow: 0 8px 20px #0008;
+    transition: transform 0.3s ease,
+                box-shadow 0.3s ease;
+    cursor: pointer;
+}
+
+.file-box:hover {
+    transform: translateY(-10px) scale(1.04);
+    box-shadow: 0 12px 30px #38bdf888;
+}
+
+.file-box h2 {
+    font-size: clamp(22px, 3vw, 28px);
+    margin-bottom: 15px;
+}
+
+.file-box p {
+    font-size: 17px;
+}
+
+
+.ad-section {
+    width: 100%;
+    max-width: 900px;
+    margin: 80px auto 30px;
+    padding: 15px;
+    text-align: center;
+}
+
+.ad-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #94a3b8;
+    margin-bottom: 12px;
+}
+
+.ad-banner {
+    background: linear-gradient(
+        135deg,
+        #172f4d,
+        #1e40af
+    );
+    border: 1px solid #38bdf855;
+    border-radius: 16px;
+    padding: clamp(20px, 5vw, 35px);
+    box-shadow: 0 8px 25px #0005;
+    transition: 0.3s ease;
+}
+
+.ad-banner:hover {
+    box-shadow: 0 10px 30px #38bdf844;
+    transform: translateY(-3px);
+}
+
+.ad-banner h2 {
+    color: #7dd3fc;
+    font-size: clamp(22px, 4vw, 32px);
+    margin-bottom: 12px;
+}
+
+.ad-banner p {
+    color: #cbd5e1;
+    font-size: 16px;
+    margin-bottom: 20px;
+}
+
+.ad-button {
+    display: inline-block;
+    background: #38bdf8;
+    color: #082f49;
+    padding: 11px 25px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: bold;
+    transition: 0.3s ease;
+}
+
+.ad-button:hover {
+    background: #7dd3fc;
+    transform: scale(1.05);
+}
+footer {
+    text-align: center;
+    margin-top: 50px;
+    padding: 20px 10px;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+@media (min-width: 600px) and (max-width: 1024px) {
+
+    .games {
+        grid-template-columns: repeat(2, minmax(0, 250px));
+    }
+
+    .file-box {
+        min-height: 180px;
+        padding: 30px 20px;
+    }
+
+    .ad-section {
+        margin-top: 60px;
+    }
+}
+
+@media (max-width: 599px) {
+
+    body {
+        padding: 15px;
+    }
+
+    header {
+        padding: 35px 5px;
+    }
+
+    .games {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+        margin-top: 20px;
+    }
+
+    .file-box {
+        min-height: 145px;
+        padding: 25px 12px;
+        border-radius: 14px;
+    }
+
+    .file-box h2 {
+        font-size: 21px;
+    }
+
+    .file-box p {
+        font-size: 14px;
+    }
+
+    .ad-section {
+        margin-top: 50px;
+        padding: 5px;
+    }
+
+    .ad-banner {
+        border-radius: 12px;
+    }
+
+    footer {
+        margin-top: 35px;
+    }
+}
+
+@media (max-width: 360px) {
+
+    .games {
+        grid-template-columns: 1fr;
+    }
+
+    .file-box {
+        min-height: 130px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}
+        </style>
 </head>
 
 <body>
